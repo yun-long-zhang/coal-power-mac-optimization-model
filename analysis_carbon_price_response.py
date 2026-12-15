@@ -11,7 +11,8 @@ import pandas as pd
 DATA_DIR_NAME = "data"
 INPUT_CURVE_NAME = "gurobi_r2_base_curve.csv"
 OUTPUT_PREFIX = "carbon_price_response"
-DEFAULT_REFERENCE_PRICES = [9.0, 66.0, 83.0]  # China, UK, EU ETS 2025 averages (USD/t)
+# China, UK, EU ETS 2025 averages (nominal US$ 9, 66, 83) in 2019 US$ (US CPI-U 2019: 255.657; 2025: about 322.0)
+DEFAULT_REFERENCE_PRICES = [7.1, 52.4, 65.9]
 # ------------------------------------------
 
 

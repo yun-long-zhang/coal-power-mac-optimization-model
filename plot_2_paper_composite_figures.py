@@ -10,7 +10,10 @@ import pandas as pd
 from r2_result_columns import add_net_abatement_columns
 from matplotlib.text import Text
 
+from paper_palette import INK, MUTED, RRH, TECH, tint
 from plot_export_utils import save_figure_bundle
+
+CPI_2019_PER_2025 = 255.657 / 322.0  # US CPI-U annual averages; converts 2025 US$ to 2019 US$
 
 
 DATA_DIR_NAME = "data"
@@ -26,12 +29,7 @@ COMPOSITE_2_OUT = "paper_composite_2_uncertainty_abc.png"
 
 PLANT_COORD_XLSX_NAME = "1885_coal_power_plants_original.xlsx"
 
-TECH_SPLIT_COLORS = {
-    "EC": "#4DBBD5",
-    "DB": "#3C5488",
-    "GB": "#00A087",
-    "CC": "#E64B35",
-}
+TECH_SPLIT_COLORS = dict(TECH)  # EC, DB, GB, CC (paper_palette.py)
 
 
 def _node_label(abatement_t: float) -> str:
@@ -623,21 +621,22 @@ def _annotate_policy_thresholds(
     ax: plt.Axes, x_zero: float, x_neutral: float, x_max: float, y_neutral: float, y_max: float
 ) -> None:
     # Positions follow the baseline curve (y values at the nodes) rather than fixed coordinates.
-    ax.vlines(x_zero, -29.0, -20.0, colors="red", linewidth=3, linestyles="-", zorder=12)
+    ax.vlines(x_zero, -29.0, -20.0, colors=MUTED, linewidth=3, linestyles="-", zorder=12)
     arrow_len = 0.34 * x_zero
     x_left = x_zero - arrow_len
     ax.annotate(
         "",
         xy=(x_left, -24.5),
         xytext=(x_zero, -24.5),
-        arrowprops={"arrowstyle": "->", "color": "red", "linewidth": 1.0},
+        arrowprops={"arrowstyle": "->", "color": MUTED, "linewidth": 1.0},
     )
-    ax.text(x_left, -40, "Profitable Technology Retrofits", ha="left", va="bottom", fontsize=9, color="red")
+    ax.text(x_left, -40, "Profitable Technology Retrofits", ha="left", va="bottom", fontsize=9, color=MUTED)
 
-    ax.vlines(x_neutral, y_neutral + 4.0, y_neutral + 13.0, colors="red", linewidth=3, zorder=12)
-    ax.text(x_neutral - 0.1 * x_neutral, y_neutral + 16.0, "Carbon-Neutrality Threshold", ha="left", va="bottom", fontsize=9, color="red")
-    ax.vlines(x_max, y_max - 13.0, y_max - 4.0, colors="red", linewidth=3, zorder=12)
-    ax.text(x_max - 0.019 * x_max, y_max - 8.5, "Maximum Abatement Potential", ha="right", va="center", fontsize=9, color="red")
+    ax.vlines(x_neutral, y_neutral + 4.0, y_neutral + 13.0, colors=MUTED, linewidth=3, zorder=12)
+    ax.vlines(x_neutral, y_neutral + 13.0, y_neutral + 22.0, colors=MUTED, linewidth=0.8, zorder=12)
+    ax.text(x_neutral + 0.02 * x_neutral, y_neutral + 22.0, "Carbon-Neutrality Threshold", ha="right", va="bottom", fontsize=9, color=MUTED)
+    ax.vlines(x_max, y_max - 13.0, y_max - 4.0, colors=MUTED, linewidth=3, zorder=12)
+    ax.text(x_max - 0.019 * x_max, y_max - 8.5, "Maximum Abatement Potential", ha="right", va="center", fontsize=9, color=MUTED)
 
 
 def _ensure_node_images_exist(script_dir: str, data_dir: str, target_ids: List[int]) -> None:
@@ -676,7 +675,7 @@ def _plot_top_sensitivity_with_markers(ax: plt.Axes, data_dir: str, node_map: Di
     grid = xb
     yb_grid = _interp_to_grid(xb, yb, grid)
 
-    ax.plot(grid, yb_grid, color="#0B1F3A", linewidth=3.2, label="Baseline", zorder=6)
+    ax.plot(grid, yb_grid, color=INK, linewidth=3.2, label="Baseline", zorder=6)
 
     finite_base = np.isfinite(grid) & np.isfinite(yb_grid)
     x_base = grid[finite_base]
@@ -694,21 +693,29 @@ def _plot_top_sensitivity_with_markers(ax: plt.Axes, data_dir: str, node_map: Di
         i_hi = int(above[0])
         return float(x_base[i_hi - 1]) if i_hi > 0 else 0.0
 
+    # 2025 average ETS prices (nominal US$ 9, 66, 83) deflated to 2019 US$ with the US CPI-U
+    # (annual averages 2019: 255.657; 2025: about 322.0), the price basis of the model costs.
     guide_specs = [
-        (9.0, "Carbon price = 9 (2025 average in China ETS)"),
-        (66.0, "Carbon price = 66 (2025 average in UK ETS)"),
-        (83.0, "Carbon price = 83 (2025 average in EU ETS)"),
+        (9.0 * CPI_2019_PER_2025, "Carbon price = 7.1 (2025 average in China ETS)"),
+        (66.0 * CPI_2019_PER_2025, "Carbon price = 52.4 (2025 average in UK ETS)"),
+        (83.0 * CPI_2019_PER_2025, "Carbon price = 65.9 (2025 average in EU ETS)"),
     ]
     for y_level, text in guide_specs:
         x_end = _x_at_base_level(y_level)
         if not np.isfinite(x_end) or x_end <= 0:
             continue
         ax.hlines(y_level, x_left, x_end, colors="#7A7A7A", linestyles="--", linewidth=1.0, alpha=0.9, zorder=1)
+        if y_level < 20.0:
+            # Low price: the line is short and the curve crosses it, so label above its left end.
+            text = text.replace(" (", "\n(")
+            x_text, ha = x_left + 0.40 * (x_end - x_left), "center"
+        else:
+            x_text, ha = x_left + (x_end - x_left) * 0.60, "center"
         ax.text(
-            x_left + (x_end - x_left) * 0.60,
+            x_text,
             y_level + 1.8,
             text,
-            ha="center",
+            ha=ha,
             va="bottom",
             fontsize=8,
             color="#000000",
@@ -720,7 +727,7 @@ def _plot_top_sensitivity_with_markers(ax: plt.Axes, data_dir: str, node_map: Di
     node_ids = sorted(node_map)[:3]
     marker_specs = [
         (_node_label(node_map[tid]), float(node_map.get(tid, np.nan)), color)
-        for tid, color in zip(node_ids, ["black", "#1F77B4", "#D62728"])
+        for tid, color in zip(node_ids, [INK, TECH["GB"], TECH["CC"]])
     ]
     for label, x0, color in marker_specs:
         if not np.isfinite(x0) or x0 <= 0:
@@ -819,7 +826,7 @@ def build_composite_1(script_dir: str, data_dir: str, target_ids: List[int], out
             for line in bp["whiskers"]:
                 line.set_visible(True)
                 line.set_linewidth(3)
-                line.set_color("#118E62")
+                line.set_color(RRH)
             for cap in bp["caps"]:
                 cap.set_visible(False)
             for line in bp["medians"]:
@@ -827,8 +834,8 @@ def build_composite_1(script_dir: str, data_dir: str, target_ids: List[int], out
             for line in bp["fliers"]:
                 line.set_visible(False)
             for box in bp["boxes"]:
-                box.set_facecolor("#118E62")
-                box.set_edgecolor("#118E62")
+                box.set_facecolor(RRH)
+                box.set_edgecolor(RRH)
                 box.set_linewidth(1.5)
                 box.set_alpha(0.92)
             # Add median marker manually
@@ -892,7 +899,7 @@ def build_composite_1(script_dir: str, data_dir: str, target_ids: List[int], out
     for i, tid in enumerate(target_ids):
         ax = fig.add_subplot(gs[3, i])
         prev_df = spatial_frames[i - 1] if i > 0 else None
-        highlight_color = "#00A087" if i == 1 else "#D62728" if i == 2 else "#868181"
+        highlight_color = TECH["GB"] if i == 1 else TECH["CC"] if i == 2 else "#868181"
         pdisp = panel_label_map.get(tid, tid)
         _plot_spatial_state_panel(
             ax,
@@ -1187,7 +1194,7 @@ def _plot_multi_curve_only(
                     continue  # skip duplicate baseline
                 baseline_plotted = True
                 label_str = f"Baseline (100% biomass, EC {R2_EC_LEVEL}, 90% CC)"
-                plot_color = "#1F1F1F"
+                plot_color = INK
                 lw = 3.2
                 ls = "-"
                 zorder = 8
@@ -1331,6 +1338,31 @@ def _add_droplines(ax: plt.Axes, x_last: float, y_last: float, color: str,
     ax.hlines(y_last, x_left, x_last, colors=color, linestyles=ls, linewidth=lw, alpha=alpha, zorder=2)
 
 
+def _config_change_share(data_dir: str) -> pd.DataFrame:
+    """Share of plants whose retrofit configuration (adoption of EC, BC and CC) differs between the
+    baseline and the run without interactions, compared at the same target index."""
+    cols = ["plant_id", "x_ec", "x_cc", "blend_ratio", "achieved_abatement"]
+    paths = [os.path.join(data_dir, f"gurobi_r2_{n}_results.xlsx") for n in ("base", "no_interaction")]
+    if not all(os.path.exists(p) for p in paths):
+        return pd.DataFrame()
+    books = [pd.ExcelFile(p) for p in paths]
+    common = sorted(set(s for s in books[0].sheet_names if s.startswith("pm")) & set(books[1].sheet_names))
+    rows = []
+    for sname in common:
+        states = []
+        for xl in books:
+            d = xl.parse(sname, usecols=cols).set_index("plant_id")
+            states.append(pd.DataFrame({"E": d["x_ec"] > 0.5, "B": d["blend_ratio"] > 1e-6, "C": d["x_cc"] > 0.5}))
+        idx = states[0].index.union(states[1].index)
+        a, b = (st.reindex(idx, fill_value=False) for st in states)
+        ab = float(books[0].parse(sname, usecols=["achieved_abatement"], nrows=1).iloc[0, 0]) if len(idx) else 0.0
+        rows.append({"target_id": int(sname[2:]), "abatement_gt": ab / 1e9,
+                     "n_changed": int((a != b).any(axis=1).sum()), "n_plants": len(idx)})
+    out = pd.DataFrame(rows)
+    out["share_pct"] = 100.0 * out["n_changed"] / out["n_plants"]
+    return out[out["abatement_gt"] > 0]
+
+
 def _plot_mac_comparison_panel(ax: plt.Axes, data_dir: str) -> None:
     """Panel (a): MAC comparison – baseline vs standalone vs no-EC.
     Standalone uses raw unit-level data (sorted, no target-grid compression)."""
@@ -1338,10 +1370,10 @@ def _plot_mac_comparison_panel(ax: plt.Axes, data_dir: str) -> None:
 
     # Baseline and No-EC: loaded via _load_curve (joint-model format)
     for label, fname, color, ls, lw in [
-        ("Baseline (joint model)", "gurobi_r2_base_curve.csv", "#1F1F1F", "-", 3.2),
-        ("No EC interactions (joint model)", "gurobi_r2_no_ec_interaction_curve.csv", "#2CA02C", "--", 2.2),
-        ("No interactions (joint model)", "gurobi_r2_no_interaction_curve.csv", "#E67E22", "--", 2.4),
-        ("No-EC (joint model)", "gurobi_r2_no_ec_curve.csv", "#1F77B4", ":", 2.4),
+        ("Baseline (joint model)", "gurobi_r2_base_curve.csv", INK, "-", 3.2),
+        ("No EC interactions (joint model)", "gurobi_r2_no_ec_interaction_curve.csv", TECH["EC"], "--", 2.2),
+        ("No interactions (joint model)", "gurobi_r2_no_interaction_curve.csv", TECH["DB"], "--", 2.4),
+        ("No-EC (joint model)", "gurobi_r2_no_ec_curve.csv", TECH["GB"], ":", 2.4),
     ]:
         path = os.path.join(data_dir, fname)
         if not os.path.exists(path):
@@ -1366,7 +1398,7 @@ def _plot_mac_comparison_panel(ax: plt.Axes, data_dir: str) -> None:
             mask = np.isfinite(raw_x) & np.isfinite(raw_y)
             x_plot = raw_x[mask] / 1e9
             y_plot = raw_y[mask]
-            ax.plot(x_plot, y_plot, color="#D62728", linewidth=2.4,
+            ax.plot(x_plot, y_plot, color=TECH["CC"], linewidth=2.4,
                     linestyle="-.", alpha=0.92, label="Standalone technology ranking", zorder=5)
             if len(x_plot) >= 2:
                 last_points.append((float(x_plot[-1]), float(y_plot[-1])))
@@ -1384,6 +1416,25 @@ def _plot_mac_comparison_panel(ax: plt.Axes, data_dir: str) -> None:
     # Droplines after xlim is set so they reach the actual axes
     for x_last, y_last in last_points:
         _add_droplines(ax, x_last, y_last, "#1F1F1F", lw=1.2)
+
+    # Inset: share of plants whose retrofit configuration changes when the interactions are included.
+    share = _config_change_share(data_dir)
+    if not share.empty:
+        ins = ax.inset_axes([0.37, 0.62, 0.27, 0.20])
+        ins.set_zorder(20)
+        ins.set_facecolor("white")
+        ins.plot(share["abatement_gt"], share["share_pct"], color=INK, linewidth=1.8, label="Plants with a changed configuration")
+        k = int((share["abatement_gt"] - 4.0).abs().idxmin())  # target closest to 4 Gt CO2
+        ins.plot(share.loc[k, "abatement_gt"], share.loc[k, "share_pct"], "o", color=INK, markersize=5)
+        ins.annotate(f"{share.loc[k, 'share_pct']:.0f}% at {share.loc[k, 'abatement_gt']:.1f} Gt", (share.loc[k, "abatement_gt"], share.loc[k, "share_pct"]),
+                     xytext=(-6, 3), textcoords="offset points", ha="right", va="bottom", fontsize=9, color=INK)
+        ins.set_xlim(0.0, 4.6)
+        ins.set_ylim(0.0, 22.0)
+        ins.set_yticks([0, 10, 20])
+        ins.set_xlabel("Gt CO₂", fontsize=9, labelpad=1)
+        ins.set_title("Plants whose retrofit configuration changes (%)", fontsize=9.5, pad=3)
+        ins.tick_params(labelsize=8.5)
+        ins.grid(alpha=0.2, linestyle="--")
 
 
 def _plot_scenario_comparison_panel(
@@ -1466,7 +1517,7 @@ def build_composite_2(script_dir: str, data_dir: str, target_ids: List[int], out
             "label": "Baseline",
             "curve_path": os.path.join(data_dir, "gurobi_r2_base_curve.csv"),
             "results_path": os.path.join(data_dir, "gurobi_r2_base_results.xlsx"),
-            "color": "#0B1F3A",
+            "color": INK,
             "linestyle": "-",
             "is_baseline": True,
         },
@@ -1474,56 +1525,56 @@ def build_composite_2(script_dir: str, data_dir: str, target_ids: List[int], out
             "label": "CC CAPEX -30%",
             "curve_path": os.path.join(data_dir, "gurobi_r2_capex_0p70_curve.csv"),
             "results_path": os.path.join(data_dir, "gurobi_r2_capex_0p70_results.xlsx"),
-            "color": "#0DBFEC",
+            "color": TECH["CC"],
             "linestyle": "-",
         },
         {
             "label": "CC CAPEX +30%",
             "curve_path": os.path.join(data_dir, "gurobi_r2_capex_1p30_curve.csv"),
             "results_path": os.path.join(data_dir, "gurobi_r2_capex_1p30_results.xlsx"),
-            "color": "#0DBFEC",
+            "color": TECH["CC"],
             "linestyle": "-.",
         },
         {
             "label": "BC CAPEX -30%",
             "curve_path": os.path.join(data_dir, "gurobi_r2_bc_capex_0p70_curve.csv"),
             "results_path": os.path.join(data_dir, "gurobi_r2_bc_capex_0p70_results.xlsx"),
-            "color": "#8E44AD",
+            "color": TECH["DB"],
             "linestyle": "-",
         },
         {
             "label": "BC CAPEX +30%",
             "curve_path": os.path.join(data_dir, "gurobi_r2_bc_capex_1p30_curve.csv"),
             "results_path": os.path.join(data_dir, "gurobi_r2_bc_capex_1p30_results.xlsx"),
-            "color": "#8E44AD",
+            "color": TECH["DB"],
             "linestyle": "-.",
         },
         {
             "label": "Coal -25%",
             "curve_path": os.path.join(data_dir, "gurobi_r2_coal_m25_curve.csv"),
             "results_path": os.path.join(data_dir, "gurobi_r2_coal_m25_results.xlsx"),
-            "color": "#C0392B",
+            "color": TECH["EC"],
             "linestyle": "-",
         },
         {
             "label": "Coal +25%",
             "curve_path": os.path.join(data_dir, "gurobi_r2_coal_p25_curve.csv"),
             "results_path": os.path.join(data_dir, "gurobi_r2_coal_p25_results.xlsx"),
-            "color": "#C0392B",
+            "color": TECH["EC"],
             "linestyle": "-.",
         },
         {
             "label": "Discount AF 5%",
             "curve_path": os.path.join(data_dir, "gurobi_r2_af5_curve.csv"),
             "results_path": os.path.join(data_dir, "gurobi_r2_af5_results.xlsx"),
-            "color": "#1E8449",
+            "color": TECH["GB"],
             "linestyle": "-",
         },
         {
             "label": "Discount AF 12%",
             "curve_path": os.path.join(data_dir, "gurobi_r2_af12_curve.csv"),
             "results_path": os.path.join(data_dir, "gurobi_r2_af12_results.xlsx"),
-            "color": "#1E8449",
+            "color": TECH["GB"],
             "linestyle": "-.",
         },
     ]
@@ -1541,7 +1592,7 @@ def build_composite_2(script_dir: str, data_dir: str, target_ids: List[int], out
             "label": "Supply 75%",
             "curve_path": os.path.join(data_dir, "gurobi_r2_bio_supply_75_curve.csv"),
             "results_path": os.path.join(data_dir, "gurobi_r2_bio_supply_75_results.xlsx"),
-            "color": "#006D2C",
+            "color": TECH["DB"],
             "linestyle": "-",
             "share_col": "bc_net_abatement_ton",
         },
@@ -1549,7 +1600,7 @@ def build_composite_2(script_dir: str, data_dir: str, target_ids: List[int], out
             "label": "Supply 50%",
             "curve_path": os.path.join(data_dir, "gurobi_r2_bio_supply_50_curve.csv"),
             "results_path": os.path.join(data_dir, "gurobi_r2_bio_supply_50_results.xlsx"),
-            "color": "#31A354",
+            "color": TECH["DB"],
             "linestyle": "-.",
             "share_col": "bc_net_abatement_ton",
         },
@@ -1557,7 +1608,7 @@ def build_composite_2(script_dir: str, data_dir: str, target_ids: List[int], out
             "label": "Supply 25%",
             "curve_path": os.path.join(data_dir, "gurobi_r2_bio_supply_25_curve.csv"),
             "results_path": os.path.join(data_dir, "gurobi_r2_bio_supply_25_results.xlsx"),
-            "color": "#78C679",
+            "color": TECH["DB"],
             "linestyle": ":",
             "share_col": "bc_net_abatement_ton",
         },
@@ -1567,22 +1618,22 @@ def build_composite_2(script_dir: str, data_dir: str, target_ids: List[int], out
     if R2_SET == "ec20":
         ec_base_label = "Baseline (EC 20%)"
         ec_list = [
-            ("EC 17.5%", "ec_r175_o00", "#FDAE6B", "-."),
-            ("EC 15%", "ec_r15_o00", "#FDD0A2", ":"),
-            ("EC 15%, overlap 25%", "ec_r15_o25", "#7F2704", "--"),
-            ("EC 15%, overlap 50%", "ec_r15_o50", "#A63603", ":"),
-            ("EC 10%, without technology No. 5", "ec_no5_r10", "#2C7FB8", "-"),
-            ("EC 10%, with technology No. 5", "ec_r10_with5", "#6A51A3", "--"),
+            ("EC 17.5%", "ec_r175_o00", TECH["EC"], "-."),
+            ("EC 15%", "ec_r15_o00", TECH["EC"], ":"),
+            ("EC 15%, overlap 25%", "ec_r15_o25", TECH["GB"], "--"),
+            ("EC 15%, overlap 50%", "ec_r15_o50", TECH["GB"], ":"),
+            ("EC 10%, without technology No. 5", "ec_no5_r10", TECH["DB"], "-"),
+            ("EC 10%, with technology No. 5", "ec_r10_with5", TECH["DB"], "--"),
         ]
     else:
         ec_base_label = "Baseline (EC 10%, without No. 5)"
         ec_list = [
-            ("EC 20%", "ec_r20_o00", "#8C2D04", "-"),
-            ("EC 17.5%", "ec_r175_o00", "#FDAE6B", "-."),
-            ("EC 15%", "ec_r15_o00", "#FDD0A2", ":"),
-            ("EC 15%, overlap 25%", "ec_r15_o25", "#7F2704", "--"),
-            ("EC 15%, overlap 50%", "ec_r15_o50", "#A63603", ":"),
-            ("EC 10%, with technology No. 5", "ec_r10_with5", "#6A51A3", "-"),
+            ("EC 20%", "ec_r20_o00", TECH["EC"], "-"),
+            ("EC 17.5%", "ec_r175_o00", TECH["EC"], "-."),
+            ("EC 15%", "ec_r15_o00", TECH["EC"], ":"),
+            ("EC 15%, overlap 25%", "ec_r15_o25", TECH["GB"], "--"),
+            ("EC 15%, overlap 50%", "ec_r15_o50", TECH["GB"], ":"),
+            ("EC 10%, with technology No. 5", "ec_r10_with5", TECH["DB"], "-"),
         ]
     ecsave_specs = [
         {
@@ -1620,7 +1671,7 @@ def build_composite_2(script_dir: str, data_dir: str, target_ids: List[int], out
             "label": "Capture 95%",
             "curve_path": os.path.join(data_dir, "gurobi_r2_cc_rate_95_curve.csv"),
             "results_path": os.path.join(data_dir, "gurobi_r2_cc_rate_95_results.xlsx"),
-            "color": "#9E9AC8",
+            "color": TECH["CC"],
             "linestyle": "-.",
             "share_col": "cc_net_abatement_ton",
         },
@@ -1628,7 +1679,7 @@ def build_composite_2(script_dir: str, data_dir: str, target_ids: List[int], out
             "label": "Capture 99.7%",
             "curve_path": os.path.join(data_dir, "gurobi_r2_cc_rate_99p7_curve.csv"),
             "results_path": os.path.join(data_dir, "gurobi_r2_cc_rate_99p7_results.xlsx"),
-            "color": "#CBC9E2",
+            "color": TECH["CC"],
             "linestyle": ":",
             "share_col": "cc_net_abatement_ton",
         },
@@ -1650,11 +1701,11 @@ def build_composite_2(script_dir: str, data_dir: str, target_ids: List[int], out
         common_ylim,
     )
     _set_3col_legend(axes[1], [
-        ("Baseline", "#1F1F1F", "-"),
-        (["CC CAPEX -30%", "CC CAPEX +30%"], "#0DBFEC", ["-", "-."]),
-        (["BC CAPEX -30%", "BC CAPEX +30%"], "#8E44AD", ["-", "-."]),
-        (["Coal -25%", "Coal +25%"], "#C0392B", ["-", "-."]),
-        (["Discount rate 5%", "Discount rate 12%"], "#1E8449", ["-", "-."]),
+        ("Baseline", INK, "-"),
+        (["CC CAPEX -30%", "CC CAPEX +30%"], TECH["CC"], ["-", "-."]),
+        (["BC CAPEX -30%", "BC CAPEX +30%"], TECH["DB"], ["-", "-."]),
+        (["Coal -25%", "Coal +25%"], TECH["EC"], ["-", "-."]),
+        (["Discount rate 5%", "Discount rate 12%"], TECH["GB"], ["-", "-."]),
     ], positions=[(0.0, 0.8), (0.19, 0.72), (0.37, 0.72), (0.51, 0.72)])
 
     # Panel (c): resources and engineering — biomass supply and CC capture rate
@@ -1671,9 +1722,9 @@ def build_composite_2(script_dir: str, data_dir: str, target_ids: List[int], out
         common_ylim,
     )
     _set_3col_legend(axes[2], [
-        (f"Baseline (100% biomass, EC {R2_EC_LEVEL}, 90% capture)", "#1F1F1F", "-"),
-        (["Supply 75%", "Supply 50%", "Supply 25%"], "#006D2C", ["-", "-.", ":"]),
-        (["Capture 95%", "Capture 99.7%"], "#54278F", ["-.", ":"]),
+        (f"Baseline (100% biomass, EC {R2_EC_LEVEL}, 90% capture)", INK, "-"),
+        (["Supply 75%", "Supply 50%", "Supply 25%"], TECH["DB"], ["-", "-.", ":"]),
+        (["Capture 95%", "Capture 99.7%"], TECH["CC"], ["-.", ":"]),
     ])
 
     # Panel (d): energy-conservation assumptions — saving level, overlap, technology No. 5
@@ -1687,10 +1738,12 @@ def build_composite_2(script_dir: str, data_dir: str, target_ids: List[int], out
         common_ylim,
     )
     _set_3col_legend(axes[3], [
-        (ec_base_label, "#1F1F1F", "-"),
-        ([l for l, n, _, _ in ec_list if "overlap" not in l and "No. 5" not in l], "#D94801", ["-", "-.", ":"]),
-        (["EC 15%, overlap 25%", "EC 15%, overlap 50%"], "#A63603", ["--", ":"]),
-        ([l.replace("technology ", "") for l, n, _, _ in ec_list if "No. 5" in l], "#6A51A3", ["-", "--"]),
+        (ec_base_label, INK, "-"),
+        ([l for l, n, _, _ in ec_list if "overlap" not in l and "No. 5" not in l], TECH["EC"],
+         [ls for l, n, _, ls in ec_list if "overlap" not in l and "No. 5" not in l]),
+        (["EC 15%, overlap 25%", "EC 15%, overlap 50%"], TECH["GB"], ["--", ":"]),
+        ([l.replace("technology ", "") for l, n, _, _ in ec_list if "No. 5" in l], TECH["DB"],
+         [ls for l, n, _, ls in ec_list if "No. 5" in l]),
     ], positions=[(0.0, 0.8), (0.15, 0.72), (0.38, 0.72)])
 
     axes[-1].set_xlabel("Abatement target (Gt CO$_2$)", fontsize=12)

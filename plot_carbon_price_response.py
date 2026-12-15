@@ -49,11 +49,15 @@ MAX_ABATEMENT_GT, BC_ONSET_PRICE, CC_ONSET_PRICE, NET_ZERO_PRICE, NET_ZERO_GT, M
 PRICE_XMAX = float(np.ceil(MAX_MAC / 10.0) * 10.0 + 10.0)  # x-axis right limit
 
 # Reference carbon prices (2025 averages) and the net-zero price of the baseline curve
+# 2025 averages (nominal US$ 9, 66, 83) deflated to 2019 US$, the price basis of the model costs,
+# with the US CPI-U annual averages (2019: 255.657; 2025: about 322.0).
+CPI_2019_PER_2025 = 255.657 / 322.0
+P_CN, P_UK, P_EU = (round(v * CPI_2019_PER_2025, 1) for v in (9.0, 66.0, 83.0))  # 7.1, 52.4, 65.9
 REF_PRICES = [
-    (9.0,  "China ETS 2025", "#c0392b", "-"),
-    (66.0, "UK ETS 2025", "#8e44ad", ":"),
+    (P_CN, "China ETS 2025", "#c0392b", "-"),
+    (P_UK, "UK ETS 2025", "#8e44ad", ":"),
     (NET_ZERO_PRICE, "Net-zero", "#27ae60", "-."),
-    (83.0, "EU ETS 2025", "#e67e22", "--"),
+    (P_EU, "EU ETS 2025", "#e67e22", "--"),
 ]
 
 
@@ -156,7 +160,7 @@ def make_figure():
                  style="italic", zorder=5)
 
     # Reference price lines + annotations
-    ann_y_offsets = [0.0, -0.55, 0.0, 0.35]  # staggered labels for the four reference prices
+    ann_y_offsets = [0.0, -0.55, 0.0, -0.75]  # staggered labels for the four reference prices
     for i_ref, (p_ref, label, color, ls) in enumerate(REF_PRICES):
         t = _tech_at_price(p_ref, intervals, curve)
         a_gt = t["abatement_gt"]
@@ -166,7 +170,7 @@ def make_figure():
         x_offset = 2.2 if p_ref < 30 else 2.5
         y_extra  = ann_y_offsets[i_ref]
         ax_main.annotate(
-            f"$p$={p_ref:.0f}: $A^*$={a_gt:.2f} Gt\n({pct:.0f}% of fleet max)",
+            f"$p$={p_ref:.1f}: $A^*$={a_gt:.2f} Gt\n({pct:.0f}% of fleet max)",
             xy=(p_ref, a_gt),
             xytext=(p_ref + x_offset, a_gt + 0.12 + y_extra),
             fontsize=7.0,
@@ -202,11 +206,11 @@ def make_figure():
         Line2D([0], [0], color="#6c757d", lw=1.1, ls=":",
                label=f"Zero-price baseline ({baseline_gt:.1f} GtCO\u2082)"),
         Line2D([0], [0], color="#c0392b", lw=1.5, ls="-",
-               label="China ETS 2025 (\$9/tCO\u2082)"),
+               label=f"China ETS 2025 (\${P_CN:.1f}/tCO\u2082)"),
         Line2D([0], [0], color="#8e44ad", lw=1.5, ls=":",
-               label="UK ETS 2025 (\$66/tCO\u2082)"),
+               label=f"UK ETS 2025 (\${P_UK:.1f}/tCO\u2082)"),
         Line2D([0], [0], color="#e67e22", lw=1.5, ls="--",
-               label="EU ETS 2025 (\$83/tCO\u2082)"),
+               label=f"EU ETS 2025 (\${P_EU:.1f}/tCO\u2082)"),
         Line2D([0], [0], color="#27ae60", lw=1.5, ls="-.",
                label=f"Net-zero: {NET_ZERO_GT:.1f} GtCO\u2082 (\${NET_ZERO_PRICE:.0f}/tCO\u2082)"),
     ]
@@ -233,11 +237,11 @@ def make_figure():
     # bar shows the portfolio that the price unlocks.
     eps = 1e-3
     key_b = sorted([
-        (0.0, "$0"), (9.0, "$9\n(China ETS 2025)"),
+        (0.0, "$0"), (P_CN, f"${P_CN:.1f}\n(China ETS 2025)"),
         (CC_ONSET_PRICE + eps, f"${CC_ONSET_PRICE:.1f}\n(CC onset)"),
-        (66.0, "$66\n(UK ETS 2025)"),
+        (P_UK, f"${P_UK:.1f}\n(UK ETS 2025)"),
         (NET_ZERO_PRICE + eps, f"${NET_ZERO_PRICE:.0f}\n(net-zero)"),
-        (83.0, "$83\n(EU ETS 2025)"),
+        (P_EU, f"${P_EU:.1f}\n(EU ETS 2025)"),
         (MAX_MAC + eps, f"${MAX_MAC:.0f}\n(fleet max)"),
     ])
     key_prices_b = [k for k, _ in key_b]

@@ -11,6 +11,9 @@ from plot_export_utils import save_figure_bundle
 
 
 RMB_PER_USD = 6.8985
+# US CPI-U annual averages (2019: 255.657; 2023: 304.702; 2024: 313.689) for the renewable benchmarks
+CPI_2019_PER_2023 = 255.657 / 304.702
+CPI_2019_PER_2024 = 255.657 / 313.689
 YEAR_SCALE = 0.966  # Year conversion factor for fleet LCOE (coal retirements)
 DATA_DIR = "data"
 INPUT_WORKBOOK = "1885_coal_power_plants_original.xlsx"
@@ -177,8 +180,8 @@ def plot_lcoe_box_scatter(
     output_png: str,
 ) -> None:
     """Draw scatter-boxplot + mean/min/max lines for selected targets.
-    LCOE is in USD/MWh. Reference lines for onshore wind (27), offshore wind (49),
-    and solar PV (36) are overlaid."""
+    LCOE is in 2019 USD/MWh. Reference lines for onshore wind, solar PV, and offshore wind
+    (IRENA, 2024 US$) and the solar-plus-storage range (2023 US$) are deflated to 2019 US$."""
     targets = TARGETS_TO_PLOT
 
     # Build x positions: achieved abatement / 1e9 (Gt CO2)
@@ -207,15 +210,16 @@ def plot_lcoe_box_scatter(
     fig, ax = plt.subplots(1, 1, figsize=(14, 8))
 
     # Reference lines for competitive renewable LCOE
+    # IRENA (2025) values for China in 2024 US$ (27, 36, 49) deflated to 2019 US$ with the US CPI-U
     ref_specs = [
-        (27.0, "#a233e8", "Onshore wind"),
-        (36.0, "#ff7f0e", "Solar PV"),
-        (49.0, "#1f77b4", "Offshore wind"),
+        (27.0 * CPI_2019_PER_2024, "#a233e8", "Onshore wind"),
+        (36.0 * CPI_2019_PER_2024, "#ff7f0e", "Solar PV"),
+        (49.0 * CPI_2019_PER_2024, "#1f77b4", "Offshore wind"),
     ]
     for ref_y, ref_color, ref_label in ref_specs:
         ax.axhline(ref_y, color=ref_color, linewidth=1.5, linestyle="--", alpha=0.7, zorder=3)
         ax.text(
-            x_positions[-1] * 1.01, ref_y + 1.2, ref_label,
+            x_positions[-1] + 0.12, ref_y + 1.2, ref_label,
             fontsize=10, color="#1F1F1F", fontweight="bold", ha="left", va="bottom",
             zorder=10,
         )
@@ -259,9 +263,10 @@ def plot_lcoe_box_scatter(
     ax.fill_between(x_positions, mins, maxs, alpha=0.10, color="#7f7f7f", zorder=1)
 
     # Solar-plus-storage vertical range line on the right
-    storage_y_low = 54.0
-    storage_y_high = 82.0
-    storage_x = x_positions[-1] + (x_positions[-1] - x_positions[-2]) * 1
+    # Solar-plus-storage range in 2023 US$ (54-82) deflated to 2019 US$
+    storage_y_low = 54.0 * CPI_2019_PER_2023
+    storage_y_high = 82.0 * CPI_2019_PER_2023
+    storage_x = x_positions[-1] + 0.80
     ax.plot(
         [storage_x, storage_x], [storage_y_low, storage_y_high],
         color="#D62728", linewidth=5, solid_capstyle="round", zorder=12,
@@ -272,6 +277,7 @@ def plot_lcoe_box_scatter(
         fontsize=10, color="#1F1F1F", fontweight="bold",
         ha="left", va="center", zorder=12,
     )
+    ax.set_xlim(ax.get_xlim()[0], storage_x + 0.55)
 
     # Labels & grid
     ax.set_xlabel("Abatement target (Gt CO$_2$)", fontsize=13)

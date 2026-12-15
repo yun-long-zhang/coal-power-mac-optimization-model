@@ -1,6 +1,6 @@
 # Interaction-aware marginal abatement cost model for China's coal-fired power fleet
 
-Code and data for *"Technology interactions reshape the economics of coal power decarbonization in China"*.
+Code and data for *"Technology interactions alter the economics of coal power decarbonization in China"*.
 The repository reproduces all results, figures, and source-data tables of the main text and the Supplementary
 Information from the input data.
 
@@ -107,5 +107,5 @@ Released under the Creative Commons Attribution 4.0 International licence (CC BY
 
 If you use this code or data, please cite the archived version on Zenodo, https://doi.org/10.5281/zenodo.24059516
 (v2.0.1; all versions: https://doi.org/10.5281/zenodo.21526185), and the associated article, *"Technology
-interactions reshape the economics of coal power decarbonization in China"* (Zhang et al., Communications Earth &
+interactions alter the economics of coal power decarbonization in China"* (Zhang et al., Communications Earth &
 Environment, under review).

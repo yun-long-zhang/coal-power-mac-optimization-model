@@ -37,7 +37,8 @@ SUBSIDY_RUNS = {
     "subsidy_cc_105": "CC 105 RMB/t",
 }
 REPORT_GT = [1.0, 2.0, 3.0, 3.5, 4.0]
-REFERENCE_PRICES = {"China ETS": 9.0, "UK ETS": 66.0, "EU ETS": 83.0}
+# 2025 average ETS prices ($9, $66, $83, nominal) in 2019 US dollars (US CPI-U 255.657 / 322.0), the model price basis
+REFERENCE_PRICES = {"China ETS": 7.1, "UK ETS": 52.4, "EU ETS": 65.9}
 
 
 def _curve(name: str) -> pd.DataFrame:

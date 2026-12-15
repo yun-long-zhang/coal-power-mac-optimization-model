@@ -1352,7 +1352,7 @@ def _state_label_from_row(row: pd.Series, bc_threshold: float, binary_threshold:
     cc = int(float(pd.to_numeric(row.get("x_cc", 0.0), errors="coerce") or 0.0) >= binary_threshold)
     br = float(pd.to_numeric(row.get("blend_ratio", 0.0), errors="coerce") or 0.0)
     bc = int(br > bc_threshold)
-    return f"E{ec}C{cc}B{bc}"
+    return f"E{ec}B{bc}C{cc}"
 
 
 def _load_state_assignments(
@@ -1401,22 +1401,22 @@ def _plot_state_evolution_area(state_df: pd.DataFrame, out_png: str, mode: str =
         raise ValueError("No state records found for state evolution area plot.")
 
     states = [
-        "E0C0B0", "E1C0B0", "E0C1B0", "E1C1B0",
-        "E0C0B1", "E1C0B1", "E0C1B1", "E1C1B1",
+        "E0B0C0", "E1B0C0", "E0B0C1", "E1B0C1",
+        "E0B1C0", "E1B1C0", "E0B1C1", "E1B1C1",
     ]
     colors = {
-        "E0C0B0": "#BDBDBD",
-        "E1C0B0": "#8C564B",
-        "E0C1B0": "#D62728",
-        "E1C1B0": "#9467BD",
-        "E0C0B1": "#1F77B4",
-        "E1C0B1": "#17BECF",
-        "E0C1B1": "#FF7F0E",
-        "E1C1B1": "#2CA02C",
+        "E0B0C0": "#BDBDBD",
+        "E1B0C0": "#8C564B",
+        "E0B0C1": "#D62728",
+        "E1B0C1": "#9467BD",
+        "E0B1C0": "#1F77B4",
+        "E1B1C0": "#17BECF",
+        "E0B1C1": "#FF7F0E",
+        "E1B1C1": "#2CA02C",
     }
 
     def _display_state_label(s: str) -> str:
-        if len(s) == 6 and s[0] == "E" and s[2] == "C" and s[4] == "B":
+        if len(s) == 6 and s[0] == "E" and s[2] == "B" and s[4] == "C":
             return f"{s[0:2]}-{s[2:4]}-{s[4:6]}"
         return s
 
@@ -1561,18 +1561,18 @@ def _plot_state_transition_sankey(state_df: pd.DataFrame, out_html: str, mode: s
         raise ValueError("Need at least two scenarios to build state transition Sankey.")
 
     states = [
-        "E0C0B0", "E1C0B0", "E0C1B0", "E1C1B0",
-        "E0C0B1", "E1C0B1", "E0C1B1", "E1C1B1",
+        "E0B0C0", "E1B0C0", "E0B0C1", "E1B0C1",
+        "E0B1C0", "E1B1C0", "E0B1C1", "E1B1C1",
     ]
     state_color = {
-        "E0C0B0": "rgba(189,189,189,0.55)",
-        "E1C0B0": "rgba(140,86,75,0.55)",
-        "E0C1B0": "rgba(214,39,40,0.55)",
-        "E1C1B0": "rgba(148,103,189,0.55)",
-        "E0C0B1": "rgba(31,119,180,0.55)",
-        "E1C0B1": "rgba(23,190,207,0.55)",
-        "E0C1B1": "rgba(255,127,14,0.55)",
-        "E1C1B1": "rgba(44,160,44,0.55)",
+        "E0B0C0": "rgba(189,189,189,0.55)",
+        "E1B0C0": "rgba(140,86,75,0.55)",
+        "E0B0C1": "rgba(214,39,40,0.55)",
+        "E1B0C1": "rgba(148,103,189,0.55)",
+        "E0B1C0": "rgba(31,119,180,0.55)",
+        "E1B1C0": "rgba(23,190,207,0.55)",
+        "E0B1C1": "rgba(255,127,14,0.55)",
+        "E1B1C1": "rgba(44,160,44,0.55)",
     }
 
     labels = []
@@ -1729,23 +1729,23 @@ def _build_state_transition_sankey_figure(state_df: pd.DataFrame, mode: str = "M
         raise ValueError("Need at least two scenarios to build state transition Sankey.")
 
     states = [
-        "E0C0B0", "E1C0B0", "E0C1B0", "E1C1B0",
-        "E0C0B1", "E1C0B1", "E0C1B1", "E1C1B1",
+        "E0B0C0", "E1B0C0", "E0B0C1", "E1B0C1",
+        "E0B1C0", "E1B1C0", "E0B1C1", "E1B1C1",
     ]
     state_color = {
-        "E0C0B0": "rgba(189,189,189,0.55)",
-        "E1C0B0": "rgba(140,86,75,0.55)",
-        "E0C1B0": "rgba(214,39,40,0.55)",
-        "E1C1B0": "rgba(148,103,189,0.55)",
-        "E0C0B1": "rgba(31,119,180,0.55)",
-        "E1C0B1": "rgba(23,190,207,0.55)",
-        "E0C1B1": "rgba(255,127,14,0.55)",
-        "E1C1B1": "rgba(44,160,44,0.55)",
+        "E0B0C0": "rgba(189,189,189,0.55)",
+        "E1B0C0": "rgba(140,86,75,0.55)",
+        "E0B0C1": "rgba(214,39,40,0.55)",
+        "E1B0C1": "rgba(148,103,189,0.55)",
+        "E0B1C0": "rgba(31,119,180,0.55)",
+        "E1B1C0": "rgba(23,190,207,0.55)",
+        "E0B1C1": "rgba(255,127,14,0.55)",
+        "E1B1C1": "rgba(44,160,44,0.55)",
     }
 
     def _display_state_label(s: str) -> str:
-        # Render state tags in paper-friendly form, e.g. E0-C0-B0.
-        if len(s) == 6 and s[0] == "E" and s[2] == "C" and s[4] == "B":
+        # Render state tags in paper-friendly form, e.g. E0-B0-C0.
+        if len(s) == 6 and s[0] == "E" and s[2] == "B" and s[4] == "C":
             return f"{s[0:2]}-{s[2:4]}-{s[4:6]}"
         return s
 
